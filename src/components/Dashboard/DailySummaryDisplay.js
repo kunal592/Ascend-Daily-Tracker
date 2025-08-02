@@ -1,7 +1,7 @@
 import React from 'react';
 import { ListTodo } from 'lucide-react'; // Import ListTodo icon for pending tasks section
 
-const DailySummaryDisplay = ({ currentDayEntries, selectedDate, isCollapsed, toggleCollapse }) => {
+const DailySummaryDisplay = ({ currentDayEntries, selectedDate, isCollapsed, toggleCollapse, onShowDescription }) => { // Added onShowDescription prop
   // Add a check here: if currentDayEntries is null, render a loading state or nothing
   if (!currentDayEntries) {
     return (
@@ -81,7 +81,15 @@ const DailySummaryDisplay = ({ currentDayEntries, selectedDate, isCollapsed, tog
               <ul className="list-disc list-inside space-y-1">
                 {currentDayEntries.food.map((item, index) => (
                   <li key={index} className={`text-gray-700 ${item.status === 'Completed' ? 'line-through text-gray-500' : ''}`}>
-                    <span className="font-medium">{item.meal}</span>: {item.description} ({item.calories} calories) - <span className={`font-semibold ${item.status === 'Completed' ? 'text-green-600' : 'text-orange-600'}`}>{item.status}</span>
+                    <span
+                      className="font-medium cursor-pointer hover:underline"
+                      onClick={() => onShowDescription(item.description)} // Clickable description
+                    >
+                      {item.meal}: {item.description}
+                    </span>
+                    {item.calories && ` (${item.calories} kcal)`} {/* Added kcal unit */}
+                    {item.status && ` - `}
+                    {item.status && <span className={`font-semibold ${item.status === 'Completed' ? 'text-green-600' : 'text-orange-600'}`}>{item.status}</span>}
                   </li>
                 ))}
               </ul>

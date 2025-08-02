@@ -3,9 +3,9 @@ import React from 'react';
 const CategorySection = ({ title, icon, category, entries, onInputChange, onAddEntry, onDeleteEntry, fields, color, children }) => {
 
   // Determine if the category uses a 'task' and 'status' structure (like To-Do, Wealth, Code Tasks)
-  // or if it's a general entry with an added 'status' field (like Exercise, Food)
   const isTaskCategory = ['todo', 'wealth', 'codeTasks'].includes(category);
-  const isStatusTrackableEntry = ['exercise', 'food'].includes(category); // New: Exercise and Food can also be completed
+  // Determine if it's a general entry with an added 'status' field (like Exercise, Food)
+  const isStatusTrackableEntry = ['exercise', 'food'].includes(category);
 
   return (
     <div className={`mb-6 p-4 border border-${color}-200 rounded-lg bg-${color}-50 animate-fade-in`}>
@@ -27,7 +27,7 @@ const CategorySection = ({ title, icon, category, entries, onInputChange, onAddE
             {/* Input fields for the entry */}
             <div className="flex-grow grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 w-full">
               {fields.map(field => {
-                // Skip status field if it's handled by toggle
+                // Skip status field as it's handled by toggle buttons
                 if (field.name === 'status') return null;
 
                 return (
@@ -111,8 +111,8 @@ const CategorySection = ({ title, icon, category, entries, onInputChange, onAddE
         ))
       )}
 
-      {/* Add Entry Button - Only render if children prop is NOT provided (i.e., no custom add button) */}
-      {!children && ( // Conditional rendering based on children prop
+      {/* Primary Add Entry Button for the category - ONLY RENDER IF NOT A TASK CATEGORY */}
+      {!isTaskCategory && ( // Condition added here
         <button
           onClick={onAddEntry}
           className={`mt-4 w-full bg-${color}-500 hover:bg-${color}-600 text-white font-bold py-2 px-4 rounded-lg shadow-md transition duration-200 ease-in-out transform hover:scale-105`}
@@ -121,7 +121,7 @@ const CategorySection = ({ title, icon, category, entries, onInputChange, onAddE
         </button>
       )}
 
-      {children} {/* This will render the custom add buttons for Wealth, To-Do, Code Tasks */}
+      {children} {/* This prop is used for custom buttons like the Gym Templates' "Add All" */}
     </div>
   );
 };

@@ -10,6 +10,7 @@ import { calculateOverallScore } from './utils/calculations';
 import MessageModal from './components/Modals/MessageModal';
 import CopyFromPastDayModal from './components/Modals/CopyFromPastDayModal';
 import BrutalDisclaimerModal from './components/Modals/BrutalDisclaimerModal';
+import DishDescriptionModal from './components/Modals/DishDescriptionModal'; // Import new modal
 import Header from './components/Header/Header';
 import TabButton from './components/Tabs/TabButton';
 import CategorySection from './components/CategorySections/CategorySection';
@@ -29,6 +30,7 @@ const App = () => {
   const [loading, setLoading] = useState(true);
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]); // YYYY-MM-DD
   const [activeTab, setActiveTab] = useState('home'); // State for active tab
+  const [activeExerciseSubTab, setActiveExerciseSubTab] = useState('custom'); // New state for Exercise sub-tabs
   const [dailyEntry, setDailyEntry] = useState({
     exercise: [],
     work: [],
@@ -40,6 +42,10 @@ const App = () => {
     codeTasks: [],
     reflection: '',
     waterIntake: 0,
+    bodyWeight: '', // New state for body weight
+    fitnessGoal: '', // New state for fitness goal (bulking, cutting, leanGains)
+    dietaryPreference: '', // New state for dietary preference (veg, non-veg)
+    dietPlan: {}, // New state to store the 7-day diet plan
   });
   const [currentDayEntries, setCurrentDayEntries] = useState(null);
   const [message, setMessage] = useState('');
@@ -49,9 +55,38 @@ const App = () => {
   const [showCopyModal, setShowCopyModal] = useState(false);
   const [showDisclaimer, setShowDisclaimer] = useState(true);
   const [isSummaryCollapsed, setIsSummaryCollapsed] = useState(true); // State for summary collapse
+  const [isNutritionPlannerCollapsed, setIsNutritionPlannerCollapsed] = useState(true); // New state for nutrition planner collapse
+
+  const [showDishDescriptionModal, setShowDishDescriptionModal] = useState(false); // New state for dish description modal
+  const [selectedDishDescription, setSelectedDishDescription] = useState(''); // New state for dish description content
 
   // Ref for auto-save debounce
   const autoSaveTimerRef = useRef(null);
+
+  // Define Push/Pull/Legs workout templates
+  const workoutTemplates = {
+    push: [
+      { type: 'Barbell Bench Press', duration: 45, intensity: 4, weight: 60, status: 'Pending' },
+      { type: 'Overhead Press (Dumbbell)', duration: 30, intensity: 3, weight: 30, status: 'Pending' },
+      { type: 'Triceps Pushdown (Cable)', duration: 20, intensity: 3, weight: 20, status: 'Pending' },
+      { type: 'Lateral Raises (Dumbbell)', duration: 15, intensity: 2, weight: 10, status: 'Pending' },
+      { type: 'Incline Dumbbell Press', duration: 35, intensity: 4, weight: 25, status: 'Pending' },
+    ],
+    pull: [
+      { type: 'Pull-ups', duration: 30, intensity: 4, weight: 0, status: 'Pending' },
+      { type: 'Barbell Rows', duration: 40, intensity: 4, weight: 50, status: 'Pending' },
+      { type: 'Bicep Curls (Barbell)', duration: 25, intensity: 3, weight: 15, status: 'Pending' },
+      { type: 'Face Pulls (Cable)', duration: 20, intensity: 2, weight: 10, status: 'Pending' },
+      { type: 'Lat Pulldown', duration: 30, intensity: 3, weight: 40, status: 'Pending' },
+    ],
+    legs: [
+      { type: 'Barbell Squats', duration: 50, intensity: 5, weight: 80, status: 'Pending' },
+      { type: 'Romanian Deadlifts', duration: 45, intensity: 5, weight: 90, status: 'Pending' },
+      { type: 'Walking Lunges', duration: 30, intensity: 3, weight: 0, status: 'Pending' },
+      { type: 'Calf Raises (Standing)', duration: 20, intensity: 2, weight: 0, status: 'Pending' },
+      { type: 'Leg Press', duration: 40, intensity: 4, weight: 100, status: 'Pending' },
+    ],
+  };
 
   // Check localStorage for disclaimer acceptance on initial load
   useEffect(() => {
@@ -129,6 +164,10 @@ const App = () => {
             codeTasks: data.codeTasks || [],
             reflection: data.reflection || '',
             waterIntake: data.waterIntake || 0,
+            bodyWeight: data.bodyWeight || '', // Load body weight
+            fitnessGoal: data.fitnessGoal || '', // Load fitness goal
+            dietaryPreference: data.dietaryPreference || '', // Load dietary preference
+            dietPlan: data.dietPlan || {}, // Load diet plan
           });
         } else {
           setCurrentDayEntries(null);
@@ -143,6 +182,10 @@ const App = () => {
             codeTasks: [],
             reflection: '',
             waterIntake: 0,
+            bodyWeight: '', // Reset body weight
+            fitnessGoal: '', // Reset fitness goal
+            dietaryPreference: '', // Reset dietary preference
+            dietPlan: {}, // Reset diet plan
           });
         }
       }, (error) => {
@@ -257,7 +300,7 @@ const App = () => {
     setDailyEntry(prev => {
       const newCategory = [...prev[category]];
       // Basic validation: ensure numbers are positive where applicable
-      if (['duration', 'intensity', 'calories', 'timeSpent', 'progress', 'amount', 'weight'].includes(field) && Number(value) < 0) {
+      if (['duration', 'intensity', 'calories', 'timeSpent', 'progress', 'amount', 'weight', 'bodyWeight'].includes(field) && Number(value) < 0) { // Added bodyWeight
         setMessage(`Value for ${field} cannot be negative.`);
         setMessageType('error');
         return prev; // Don't update state if invalid
@@ -266,6 +309,68 @@ const App = () => {
       return { ...prev, [category]: newCategory };
     });
   };
+
+  // Handle body weight change directly
+  const handleBodyWeightChange = (e) => {
+    const value = Number(e.target.value);
+    setDailyEntry(prev => ({
+      ...prev,
+      bodyWeight: value >= 0 ? value : '' // Ensure non-negative, keep as empty string if 0 for input clarity
+    }));
+  };
+
+  // Handle fitness goal change
+  const handleFitnessGoalChange = (goal) => {
+    setDailyEntry(prev => ({
+      ...prev,
+      fitnessGoal: goal
+    }));
+  };
+
+  // Handle dietary preference change
+  const handleDietaryPreferenceChange = (preference) => {
+    setDailyEntry(prev => ({
+      ...prev,
+      dietaryPreference: preference
+    }));
+  };
+
+  // Calculate estimated calories and protein based on body weight and fitness goal
+  const calculateNutritionRequirements = useCallback(() => {
+    const weight = Number(dailyEntry.bodyWeight);
+    if (!weight || weight <= 0) {
+      return { calories: 'N/A', protein: 'N/A' };
+    }
+
+    let calories = weight * 22; // Baseline for maintenance
+    let protein = weight * 1.8; // Baseline for active individuals
+
+    switch (dailyEntry.fitnessGoal) {
+      case 'bulking':
+        calories = calories * 1.15; // +15% for bulking
+        protein = weight * 2.2; // Higher protein for muscle gain
+        break;
+      case 'cutting':
+        calories = calories * 0.85; // -15% for cutting
+        protein = weight * 2.0; // Maintain high protein to preserve muscle
+        break;
+      case 'leanGains':
+        // Calories near maintenance, slightly higher protein
+        protein = weight * 1.9;
+        break;
+      default:
+        // Default values (maintenance)
+        break;
+    }
+
+    return {
+      calories: calories.toFixed(0),
+      protein: protein.toFixed(1)
+    };
+  }, [dailyEntry.bodyWeight, dailyEntry.fitnessGoal]);
+
+  const { calories: estimatedCalories, protein: estimatedProtein } = calculateNutritionRequirements();
+
 
   // Add new entry functions
   const addEntry = (category, defaultValues) => {
@@ -284,6 +389,166 @@ const App = () => {
     setMessage('Entry deleted. Remember to save!');
     setMessageType('success');
   };
+
+  // Handle adding a workout template
+  const handleAddWorkoutTemplate = (templateName) => {
+    const template = workoutTemplates[templateName];
+    if (template) {
+      setDailyEntry(prev => ({
+        ...prev,
+        exercise: [...prev.exercise, ...template.map(ex => ({...ex}))] // Deep copy template exercises
+      }));
+      setMessage(`Added ${templateName} workout template!`);
+      setMessageType('success');
+      setActiveExerciseSubTab('custom'); // Switch back to custom view after adding
+    } else {
+      setMessage('Workout template not found.');
+      setMessageType('error');
+    }
+  };
+
+  // Generate a simplified 7-day diet plan
+  const generateDietPlan = useCallback(() => {
+    const { calories, protein } = calculateNutritionRequirements();
+    if (calories === 'N/A' || protein === 'N/A' || !dailyEntry.dietaryPreference) {
+      setMessage("Please enter your body weight and select a dietary preference to generate a diet plan.");
+      setMessageType('error');
+      return;
+    }
+
+    const dailyCalories = Number(calories);
+    const dailyProtein = Number(protein);
+    const preference = dailyEntry.dietaryPreference;
+
+    const plan = {};
+    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+    const indianMealIdeas = {
+      veg: {
+        breakfast: [
+          { desc: 'Poha', cals: 300, prot: 8, qty: '1 cup' },
+          { desc: 'Idli with sambar and coconut chutney', cals: 350, prot: 10, qty: '2 pcs' },
+          { desc: 'Paneer Bhurji with whole-wheat roti', cals: 400, prot: 25, qty: '1 serving' },
+          { desc: 'Vegetable Upma', cals: 280, prot: 7, qty: '1 cup' },
+        ],
+        lunch: [
+          { desc: 'Dal, Roti, mixed vegetable sabzi, salad', cals: 550, prot: 20, qty: '1 bowl dal, 2 roti, 1 cup sabzi, 1 cup salad' },
+          { desc: 'Paneer curry with brown rice and cucumber raita', cals: 600, prot: 30, qty: '1 cup curry, 1 cup rice, 1/2 cup raita' },
+          { desc: 'Vegetable Pulao with curd', cals: 500, prot: 15, qty: '1.5 cups pulao, 1/2 cup curd' },
+          { desc: 'Rajma Chawal', cals: 580, prot: 22, qty: '1 cup rajma, 1 cup rice' },
+        ],
+        dinner: [
+          { desc: 'Mixed vegetable khichdi with curd', cals: 450, prot: 12, qty: '1.5 cups khichdi, 1/2 cup curd' },
+          { desc: 'Palak Paneer with Roti', cals: 500, prot: 28, qty: '1 cup palak paneer, 1 roti' },
+          { desc: 'Vegetable Dalia', cals: 400, prot: 10, qty: '1.5 cups' },
+        ],
+        snack: [
+          { desc: 'Fruit bowl (apple, banana, orange)', cals: 150, prot: 2, qty: '1 bowl' },
+          { desc: 'Roasted chana', cals: 180, prot: 10, qty: '50g' },
+          { desc: 'Sprouts salad', cals: 120, prot: 8, qty: '1 cup' },
+          { desc: 'Glass of buttermilk', cals: 80, prot: 3, qty: '200ml' },
+        ]
+      },
+      nonVeg: {
+        breakfast: [
+          { desc: 'Egg Bhurji with whole wheat toast', cals: 380, prot: 20, qty: '2 eggs, 2 slices toast' },
+          { desc: 'Chicken & vegetable omelette', cals: 420, prot: 28, qty: '3 eggs, 50g chicken' },
+          { desc: 'Boiled eggs with fruit', cals: 250, prot: 12, qty: '2 eggs, 1 apple' },
+        ],
+        lunch: [
+          { desc: 'Chicken curry with brown rice and salad', cals: 600, prot: 45, qty: '1 cup curry, 1 cup rice, 1 cup salad' },
+          { desc: 'Fish curry with steamed rice and green salad', cals: 580, prot: 40, qty: '1 cup curry, 1 cup rice, 1 cup salad' },
+          { desc: 'Egg curry with Roti and dal', cals: 550, prot: 30, qty: '2 eggs, 2 roti, 1/2 cup dal' },
+        ],
+        dinner: [
+          { desc: 'Grilled chicken breast with roasted vegetables', cals: 500, prot: 40, qty: '150g chicken, 1 cup veggies' },
+          { desc: 'Fish tikka with mint chutney and salad', cals: 480, prot: 35, qty: '150g fish' },
+          { desc: 'Lean lamb keema with pav', cals: 550, prot: 38, qty: '100g keema, 2 pav' },
+        ],
+        snack: [
+          { desc: 'Boiled eggs', cals: 150, prot: 12, qty: '2 eggs' },
+          { desc: 'Chicken tikka (small portion)', cals: 200, prot: 25, qty: '100g' },
+          { desc: 'Whey protein shake', cals: 150, prot: 25, qty: '1 scoop' },
+        ]
+      }
+    };
+
+    const selectedMealIdeas = indianMealIdeas[preference];
+
+    days.forEach(day => {
+      let currentDayCals = 0;
+      let currentDayProt = 0;
+      const dayMeals = [];
+      const mealsPerDayTypes = ['breakfast', 'lunch', 'dinner', 'snack']; // Primary meal types
+
+      // Try to add main meals first
+      mealsPerDayTypes.forEach(mealType => {
+        const mealsOfType = selectedMealIdeas[mealType] || [];
+        if (mealsOfType.length > 0) {
+          // Sort by how well it fits remaining protein, then calories
+          mealsOfType.sort((a, b) => {
+            const remainingCals = dailyCalories - currentDayCals;
+            const remainingProt = dailyProtein - currentDayProt;
+
+            const scoreA = Math.abs(remainingCals - a.cals) + Math.abs(remainingProt - a.prot * 5); // Protein weighted more
+            const scoreB = Math.abs(remainingCals - b.cals) + Math.abs(remainingProt - b.prot * 5);
+            return scoreA - scoreB;
+          });
+
+          const chosenMeal = mealsOfType[0]; // Pick the best fitting meal
+          if (currentDayCals + chosenMeal.cals <= dailyCalories * 1.2 && currentDayProt + chosenMeal.prot <= dailyProtein * 1.5) {
+            dayMeals.push({ ...chosenMeal });
+            currentDayCals += chosenMeal.cals;
+            currentDayProt += chosenMeal.prot;
+          }
+        }
+      });
+
+      // Now, try to fill remaining protein/calorie gaps with snacks
+      let snackAttempts = 0;
+      const maxSnacks = 2; // Limit to 2 extra snacks
+      while ((currentDayProt < dailyProtein * 0.9 || currentDayCals < dailyCalories * 0.9) && snackAttempts < maxSnacks) {
+        const availableSnacks = selectedMealIdeas.snack.filter(s =>
+          (currentDayCals + s.cals <= dailyCalories * 1.1) &&
+          (currentDayProt + s.prot <= dailyProtein * 1.2)
+        );
+
+        if (availableSnacks.length > 0) {
+          // Prioritize protein-rich snacks if protein is low
+          availableSnacks.sort((a, b) => {
+            const remainingProt = dailyProtein - currentDayProt;
+            const scoreA = Math.abs(remainingProt - a.prot);
+            const scoreB = Math.abs(remainingProt - b.prot);
+            return scoreA - scoreB;
+          });
+          const chosenSnack = availableSnacks[0];
+          dayMeals.push({ ...chosenSnack });
+          currentDayCals += chosenSnack.cals;
+          currentDayProt += chosenSnack.prot;
+        }
+        snackAttempts++;
+      }
+
+
+      // Calculate daily totals for the plan
+      const dayTotalCals = dayMeals.reduce((sum, meal) => sum + meal.cals, 0);
+      const dayTotalProt = dayMeals.reduce((sum, meal) => sum + meal.prot, 0);
+
+      plan[day] = {
+        meals: dayMeals,
+        totalCals: dayTotalCals,
+        totalProt: dayTotalProt
+      };
+    });
+
+    setDailyEntry(prev => ({
+      ...prev,
+      dietPlan: plan
+    }));
+    setMessage("7-Day Indian Diet Plan Generated!");
+    setMessageType('success');
+
+  }, [dailyEntry.bodyWeight, dailyEntry.fitnessGoal, dailyEntry.dietaryPreference, calculateNutritionRequirements, setMessage, setMessageType]);
 
 
   // Handle reflection change
@@ -382,6 +647,10 @@ const App = () => {
           codeTasks: copiedData.codeTasks || [],
           reflection: copiedData.reflection || '',
           waterIntake: copiedData.waterIntake || 0,
+          bodyWeight: copiedData.bodyWeight || '',
+          fitnessGoal: copiedData.fitnessGoal || '',
+          dietaryPreference: copiedData.dietaryPreference || '',
+          dietPlan: copiedData.dietPlan || {},
         });
         setMessage(`Entries from ${copyFromDate} copied successfully! Changes will auto-save.`);
         setMessageType('success');
@@ -405,6 +674,26 @@ const App = () => {
     } catch (error) {
       console.error("Google Sign-in error:", error);
       setMessage(`Google Sign-in failed: ${error.message}`);
+      setMessageType('error');
+    }
+  };
+
+  // Function to add generated diet plan meals to food log
+  const addDietPlanToFoodLog = (day) => {
+    const mealsForToday = dailyEntry.dietPlan[day]?.meals; // Access meals array
+
+    if (mealsForToday && mealsForToday.length > 0) {
+      setDailyEntry(prev => {
+        const newFoodEntries = [...prev.food];
+        mealsForToday.forEach(meal => { // Iterate over meal objects
+          newFoodEntries.push({ meal: meal.desc, description: `Planned: ${meal.desc} (${meal.cals} kcal, ${meal.prot}g prot, ${meal.qty})`, calories: meal.cals, status: 'Pending' }); // Use meal.desc, meal.cals
+        });
+        return { ...prev, food: newFoodEntries };
+      });
+      setMessage(`Added ${day}'s diet plan meals to Food Log!`);
+      setMessageType('success');
+    } else {
+      setMessage("No diet plan meals found for today to add to log.");
       setMessageType('error');
     }
   };
@@ -460,6 +749,7 @@ const App = () => {
 
         <MessageModal message={message} type={messageType} onClose={() => setMessage('')} />
         <CopyFromPastDayModal show={showCopyModal} onClose={() => setShowCopyModal(false)} onCopy={handleCopyFromPastDay} />
+        <DishDescriptionModal show={showDishDescriptionModal} onClose={() => setShowDishDescriptionModal(false)} description={selectedDishDescription} /> {/* Dish Description Modal */}
 
         {/* Date Picker and Copy Button */}
         <div className="mb-6 flex items-end space-x-2">
@@ -504,7 +794,7 @@ const App = () => {
               <h2 className="text-xl font-semibold mb-2">Welcome to your Ascend Dashboard!</h2>
               <p>Select a tab above to log your daily activities or view your progress.</p>
               {/* Daily Summary Display - now only in Home tab and collapsible */}
-              <DailySummaryDisplay currentDayEntries={currentDayEntries} selectedDate={selectedDate} isCollapsed={isSummaryCollapsed} toggleCollapse={() => setIsSummaryCollapsed(!isSummaryCollapsed)} />
+              <DailySummaryDisplay currentDayEntries={currentDayEntries} selectedDate={selectedDate} isCollapsed={isSummaryCollapsed} toggleCollapse={() => setIsSummaryCollapsed(!isSummaryCollapsed)} onShowDescription={(desc) => { setSelectedDishDescription(desc); setShowDishDescriptionModal(true); }} /> {/* Pass onShowDescription */}
 
               {/* Pending Tasks Section */}
               {currentDayEntries && (currentDayEntries.work?.length > 0 || currentDayEntries.projects?.length > 0 || currentDayEntries.todo?.some(t => t.status === 'Pending') || currentDayEntries.codeTasks?.some(t => t.status === 'Pending') || currentDayEntries.wealth?.some(t => t.status === 'Pending')) && (
@@ -549,41 +839,245 @@ const App = () => {
           )}
 
           {activeTab === 'exercise' && (
-            <CategorySection
-              title="Exercise"
-              icon={<Dumbbell className="w-6 h-6 mr-2 text-blue-600" />}
-              category="exercise"
-              entries={dailyEntry.exercise}
-              onInputChange={handleInputChange}
-              onAddEntry={() => addEntry('exercise', { type: '', duration: '', intensity: '', weight: '', status: 'Pending' })}
-              onDeleteEntry={handleDeleteEntry} // Passed onDeleteEntry
-              fields={[
-                { name: 'type', placeholder: 'Type (e.g., Cardio)', type: 'text' },
-                { name: 'duration', placeholder: 'Duration (minutes)', type: 'number' },
-                { name: 'intensity', placeholder: 'Intensity (1-5)', type: 'number', min: 1, max: 5 },
-                { name: 'weight', placeholder: 'Weight (kg)', type: 'number' }
-              ]}
-              color="blue"
-            >
-            </CategorySection>
+            <div className="animate-fade-in">
+              <div className="flex justify-center space-x-4 mb-6">
+                <button
+                  onClick={() => setActiveExerciseSubTab('custom')}
+                  className={`px-6 py-2 rounded-lg font-semibold transition-colors duration-200 ${
+                    activeExerciseSubTab === 'custom' ? 'bg-blue-600 text-white shadow-md' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                  }`}
+                >
+                  Custom Exercise
+                </button>
+                <button
+                  onClick={() => setActiveExerciseSubTab('gym')}
+                  className={`px-6 py-2 rounded-lg font-semibold transition-colors duration-200 ${
+                    activeExerciseSubTab === 'gym' ? 'bg-blue-600 text-white shadow-md' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                  }`}
+                >
+                  Gym Templates
+                </button>
+              </div>
+
+              {activeExerciseSubTab === 'custom' && (
+                <CategorySection
+                  title="Custom Exercise"
+                  icon={<Dumbbell className="w-6 h-6 mr-2 text-blue-600" />}
+                  category="exercise"
+                  entries={dailyEntry.exercise}
+                  onInputChange={handleInputChange}
+                  onAddEntry={() => addEntry('exercise', { type: '', duration: '', intensity: '', weight: '', status: 'Pending' })}
+                  onDeleteEntry={handleDeleteEntry}
+                  fields={[
+                    { name: 'type', placeholder: 'Type (e.g., Cardio)', type: 'text' },
+                    { name: 'duration', placeholder: 'Duration (minutes)', type: 'number' },
+                    { name: 'intensity', placeholder: 'Intensity (1-5)', type: 'number', min: 1, max: 5 },
+                    { name: 'weight', placeholder: 'Weight (kg)', type: 'number' }
+                  ]}
+                  color="blue"
+                >
+                </CategorySection>
+              )}
+
+              {activeExerciseSubTab === 'gym' && (
+                <div className="p-4 bg-blue-50 rounded-lg border border-blue-200">
+                  <h3 className="text-xl font-semibold text-blue-800 mb-4">Choose a Workout Template:</h3>
+                  {Object.keys(workoutTemplates).map((templateName) => (
+                    <div key={templateName} className="mb-4 p-4 bg-white rounded-lg shadow-sm">
+                      <h4 className="text-lg font-semibold text-gray-800 mb-2 capitalize">{templateName} Day</h4>
+                      <ul className="list-none list-inside text-gray-700 mb-3"> {/* Changed to list-none */}
+                        {workoutTemplates[templateName].map((exercise, idx) => (
+                          <li key={idx}>
+                            {exercise.type} ({exercise.duration} mins, {exercise.weight} kg, Intensity: {exercise.intensity}/5)
+                          </li>
+                        ))}
+                      </ul>
+                      <button
+                        onClick={() => handleAddWorkoutTemplate(templateName)}
+                        className="w-full bg-blue-700 hover:bg-blue-800 text-white font-bold py-2 px-4 rounded-lg shadow-md transition duration-200 ease-in-out transform hover:scale-105"
+                      >
+                        Add All {templateName} Exercises
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           )}
 
           {activeTab === 'food' && (
-            <CategorySection
-              title="Food"
-              icon={<Utensils className="w-6 h-6 mr-2 text-orange-600" />}
-              category="food"
-              entries={dailyEntry.food}
-              onInputChange={handleInputChange}
-              onAddEntry={() => addEntry('food', { meal: '', description: '', calories: '', status: 'Pending' })}
-              onDeleteEntry={handleDeleteEntry} // Passed onDeleteEntry
-              fields={[
-                { name: 'meal', placeholder: 'Meal (e.g., Breakfast)', type: 'text' },
-                { name: 'description', placeholder: 'Description', type: 'text' },
-                { name: 'calories', placeholder: 'Calories (approx)', type: 'number' }
-              ]}
-              color="orange"
-            />
+            <div className="animate-fade-in">
+              {/* Collapsible Nutrition Planner */}
+              <div className="mb-6 p-4 border border-green-200 rounded-lg bg-green-50">
+                <button
+                  onClick={() => setIsNutritionPlannerCollapsed(!isNutritionPlannerCollapsed)}
+                  className="w-full flex justify-between items-center text-xl font-semibold text-green-800 px-2 py-1 rounded-lg hover:bg-green-100 transition-colors"
+                >
+                  <div className="flex items-center">
+                    <Utensils className="w-6 h-6 mr-2 text-green-600" />
+                    Nutrition Planner
+                  </div>
+                  <span>{isNutritionPlannerCollapsed ? '▼' : '▲'}</span>
+                </button>
+
+                {!isNutritionPlannerCollapsed && (
+                  <div className="animate-fade-in mt-4"> {/* Added mt-4 for spacing */}
+                    <div className="mb-4">
+                      <label htmlFor="body-weight" className="block text-gray-700 text-sm font-bold mb-2">
+                        Your Body Weight (kg):
+                      </label>
+                      <input
+                        type="number"
+                        id="body-weight"
+                        placeholder="Enter your weight in kg"
+                        value={dailyEntry.bodyWeight}
+                        onChange={handleBodyWeightChange}
+                        min="0"
+                        className="shadow appearance-none border rounded-lg w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline focus:border-green-500 transition duration-200"
+                      />
+                    </div>
+                    {/* Fitness Goal Selection */}
+                    <div className="mb-4">
+                      <label className="block text-gray-700 text-sm font-bold mb-2">
+                        Your Fitness Goal:
+                      </label>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          onClick={() => handleFitnessGoalChange('bulking')}
+                          className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors duration-200 ${
+                            dailyEntry.fitnessGoal === 'bulking' ? 'bg-indigo-500 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                          }`}
+                        >
+                          Bulking
+                        </button>
+                        <button
+                          onClick={() => handleFitnessGoalChange('cutting')}
+                          className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors duration-200 ${
+                            dailyEntry.fitnessGoal === 'cutting' ? 'bg-indigo-500 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                          }`}
+                        >
+                          Cutting
+                        </button>
+                        <button
+                          onClick={() => handleFitnessGoalChange('leanGains')}
+                          className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors duration-200 ${
+                            dailyEntry.fitnessGoal === 'leanGains' ? 'bg-indigo-500 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                          }`}
+                        >
+                          Lean Gains
+                        </button>
+                        <button
+                          onClick={() => handleFitnessGoalChange('')} // Option to clear goal
+                          className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors duration-200 ${
+                            dailyEntry.fitnessGoal === '' ? 'bg-gray-400 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                          }`}
+                        >
+                          Clear Goal
+                        </button>
+                      </div>
+                    </div>
+                    {/* Dietary Preference Selection */}
+                    <div className="mb-4">
+                      <label className="block text-gray-700 text-sm font-bold mb-2">
+                        Dietary Preference:
+                      </label>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          onClick={() => handleDietaryPreferenceChange('veg')}
+                          className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors duration-200 ${
+                            dailyEntry.dietaryPreference === 'veg' ? 'bg-green-600 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                          }`}
+                        >
+                          Vegetarian
+                        </button>
+                        <button
+                          onClick={() => handleDietaryPreferenceChange('nonVeg')}
+                          className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors duration-200 ${
+                            dailyEntry.dietaryPreference === 'nonVeg' ? 'bg-red-600 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                          }`}
+                        >
+                          Non-Vegetarian
+                        </button>
+                        <button
+                          onClick={() => handleDietaryPreferenceChange('')}
+                          className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors duration-200 ${
+                            dailyEntry.dietaryPreference === '' ? 'bg-gray-400 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                          }`}
+                        >
+                          Clear Preference
+                        </button>
+                      </div>
+                    </div>
+                    {/* Display Calculated Requirements */}
+                    {dailyEntry.bodyWeight > 0 && (dailyEntry.fitnessGoal || dailyEntry.dietaryPreference) && (
+                      <div className="p-3 bg-white rounded-lg shadow-sm mt-4">
+                        <h4 className="font-semibold text-gray-800 mb-2">Estimated Daily Requirements:</h4>
+                        <p className="text-gray-700">Calories: <span className="font-medium">{estimatedCalories}</span> kcal</p>
+                        <p className="text-gray-700">Protein: <span className="font-medium">{estimatedProtein}</span> grams</p>
+                      </div>
+                    )}
+                    <button
+                      onClick={generateDietPlan}
+                      className="w-full mt-4 bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg shadow-md transition duration-200 ease-in-out transform hover:scale-105"
+                    >
+                      Generate 7-Day Diet Plan
+                    </button>
+
+                    {/* Display Generated Diet Plan - NOW NESTED HERE */}
+                    {Object.keys(dailyEntry.dietPlan).length > 0 && (
+                      <div className="mt-6 p-4 border border-purple-200 rounded-lg bg-purple-50 animate-fade-in">
+                        <h3 className="text-xl font-semibold text-purple-800 mb-4">Your 7-Day Diet Plan:</h3>
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                          {Object.keys(dailyEntry.dietPlan).map(day => (
+                            <div key={day} className="bg-white p-3 rounded-lg shadow-md flex flex-col justify-between h-full"> {/* Added flex-col and h-full */}
+                              <div>
+                                <h4 className="font-bold text-gray-800 mb-2 text-lg">{day}</h4> {/* Made day bold and larger */}
+                                <ul className="list-none list-inside text-gray-700 text-sm space-y-1 mb-3"> {/* Removed disc, reduced font size */}
+                                  {dailyEntry.dietPlan[day].meals?.map((meal, idx) => (
+                                    <li key={idx} className="mb-1">
+                                      <span className="font-medium">{meal.desc}</span>
+                                      <br />
+                                      <span className="text-xs text-gray-500">({meal.cals} kcal, {meal.prot}g prot) - {meal.qty}</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                              <div className="mt-auto pt-3 border-t border-gray-200"> {/* Added border-top and mt-auto */}
+                                <p className="font-bold text-indigo-700 text-base"> {/* Larger and bolder totals */}
+                                  Total: {dailyEntry.dietPlan[day].totalCals} kcal, {dailyEntry.dietPlan[day].totalProt}g prot
+                                </p>
+                                <button
+                                  onClick={() => addDietPlanToFoodLog(day)}
+                                  className="w-full mt-3 bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-1 px-3 rounded-lg text-sm shadow-md transition duration-200 ease-in-out transform hover:scale-105"
+                                >
+                                  Add {day}'s Diet to Food Log
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <CategorySection
+                title="Food Log"
+                icon={<Utensils className="w-6 h-6 mr-2 text-orange-600" />}
+                category="food"
+                entries={dailyEntry.food}
+                onInputChange={handleInputChange}
+                onAddEntry={() => addEntry('food', { meal: '', description: '', calories: '', status: 'Pending' })}
+                onDeleteEntry={handleDeleteEntry}
+                fields={[
+                  { name: 'meal', placeholder: 'Meal (e.g., Breakfast)', type: 'text' },
+                  { name: 'description', placeholder: 'Description', type: 'text' },
+                  { name: 'calories', placeholder: 'Calories (approx)', type: 'number' }
+                ]}
+                color="orange"
+              />
+            </div>
           )}
 
           {activeTab === 'code' && (
@@ -632,6 +1126,7 @@ const App = () => {
                 ]}
                 color="gray"
               >
+                {/* Custom rendering for Code Tasks status buttons */}
                 {dailyEntry.codeTasks.map((item, index) => (
                   <div key={index} className="flex items-center gap-2 mb-3 p-3 bg-white rounded-lg shadow-sm animate-slide-in-right">
                     <input
@@ -684,13 +1179,13 @@ const App = () => {
               entries={dailyEntry.wealth}
               onInputChange={handleInputChange}
               onAddEntry={() => addEntry('wealth', { task: '', status: 'Pending' })}
-              onDeleteEntry={handleDeleteEntry} // Passed onDeleteEntry
+              onDeleteEntry={handleDeleteEntry}
               fields={[
                 { name: 'task', placeholder: 'Wealth Idea/Task Description', type: 'text' }
               ]}
               color="red"
             >
-              {/* Custom rendering for Wealth status buttons (similar to To-Do) */}
+              {/* Custom rendering for Wealth status buttons */}
               {dailyEntry.wealth.map((item, index) => (
                 <div key={index} className="flex items-center gap-2 mb-3 p-3 bg-white rounded-lg shadow-sm animate-slide-in-right">
                   <input
@@ -748,6 +1243,7 @@ const App = () => {
               ]}
               color="purple"
             >
+              {/* Custom rendering for To-Do status buttons */}
               {dailyEntry.todo.map((item, index) => (
                 <div key={index} className="flex items-center gap-2 mb-3 p-3 bg-white rounded-lg shadow-sm animate-slide-in-right">
                   <input
@@ -810,7 +1306,6 @@ const App = () => {
           {activeTab === 'schedule' && (
             <ScheduleTab
               userId={userId}
-              selectedDate={selectedDate}
               setMessage={setMessage}
               setMessageType={setMessageType}
             />
@@ -825,7 +1320,7 @@ const App = () => {
                 entries={dailyEntry.moneySpent}
                 onInputChange={handleInputChange}
                 onAddEntry={() => addEntry('moneySpent', { item: '', amount: '', category: '' })}
-                onDeleteEntry={handleDeleteEntry} // Passed onDeleteEntry
+                onDeleteEntry={handleDeleteEntry}
                 fields={[
                   { name: 'item', placeholder: 'Item/Service', type: 'text' },
                   { name: 'amount', placeholder: 'Amount ($)', type: 'number' },

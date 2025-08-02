@@ -7,13 +7,22 @@ const ScheduleTab = ({ userId, selectedDate, setMessage, setMessageType }) => {
   const [schedule, setSchedule] = useState({}); // { "08:00": "Wake up", "09:00": "Work on Project X" }
 
   useEffect(() => {
-    if (!userId) return;
+    // Ensure userId, appId, and db are all defined before proceeding with Firestore operations
+    if (!userId || !appId || !db) {
+      console.warn("ScheduleTab: userId, appId, or db is undefined. Skipping Firestore listener setup.");
+      // Optionally clear schedule if dependencies become undefined
+      setSchedule({});
+      return;
+    }
+
+    // Construct docRef ONLY when db and appId are guaranteed to be defined
     const docRef = doc(db, `artifacts/${appId}/users/${userId}/dailySchedules`, selectedDate);
+    
     const unsubscribe = onSnapshot(docRef, (docSnap) => {
       if (docSnap.exists()) {
         setSchedule(docSnap.data().hours || {});
       } else {
-        // Initialize with empty schedule for all 24 hours
+        // Initialize with empty schedule for all 24 hours if document doesn't exist
         const initialSchedule = {};
         for (let i = 0; i < 24; i++) {
           const hour = String(i).padStart(2, '0') + ':00';
@@ -26,16 +35,18 @@ const ScheduleTab = ({ userId, selectedDate, setMessage, setMessageType }) => {
       setMessage("Error loading schedule. Please try again.");
       setMessageType('error');
     });
+
+    // Cleanup function: unsubscribe from the Firestore listener
     return () => unsubscribe();
-  }, [userId, selectedDate, setMessage, setMessageType]);
+  }, [userId, selectedDate, setMessage, setMessageType, appId, db]); // Added db to dependency array
 
   const handleScheduleChange = (hour, value) => {
     setSchedule(prev => ({ ...prev, [hour]: value }));
   };
 
   const saveSchedule = async () => {
-    if (!userId) {
-      setMessage("User not authenticated. Please wait.");
+    if (!userId || !appId || !db) { // Ensure db and appId are also defined before saving
+      setMessage("User not authenticated, app ID, or database missing. Please wait.");
       setMessageType('error');
       return;
     }
