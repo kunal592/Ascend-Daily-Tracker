@@ -115,7 +115,7 @@ const CategorySection = ({ title, icon, category, entries, onInputChange, onAddE
       {!isTaskCategory && ( // Condition added here
         <button
           onClick={onAddEntry}
-          className={`mt-4 w-full bg-${color}-500 hover:bg-${color}-600 text-white font-bold py-2 px-4 rounded-lg shadow-md transition duration-200 ease-in-out transform hover:scale-105`}
+          className={`mt-4 w-full bg-${color}-500 hover:bg-${color}-600 text-orange-200 font-bold py-2 px-4 rounded-lg shadow-md transition duration-200 ease-in-out transform hover:scale-105`}
         >
           Add {title.replace(' List', '').replace(' Ideas/Tasks', '').replace('Tasks', 'Task')}
         </button>

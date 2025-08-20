@@ -1,16 +1,40 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { onAuthStateChanged, signInAnonymously, signInWithCustomToken, signOut, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
-import { doc, setDoc, onSnapshot, collection, query, where, getDocs, getDoc } from 'firebase/firestore';
+import toast, { Toaster } from "react-hot-toast";
 
-// Import googleProvider directly from config for use in App.js
-import { auth, db, appId, initialAuthToken, googleProvider } from './firebase/config';
+// -------------------- React & Firebase Core --------------------
+// -------------------- Firebase Config (Single Source of Truth) --------------------
+import {
+  auth,
+  db,
+  appId,
+  initialAuthToken,
+  googleProvider,
+  signInAnonymously,
+  signInWithCustomToken,
+  onAuthStateChanged,
+  signOut,
+  doc,
+  setDoc,
+  onSnapshot,
+  collection,
+  query,
+  where,
+  getDocs,
+  getDoc,
+  signInWithPopup
+} from './firebase/config.js';
+
+
 import { calculateOverallScore } from './utils/calculations';
 
-// Import components
+// Modals
 import MessageModal from './components/Modals/MessageModal';
 import CopyFromPastDayModal from './components/Modals/CopyFromPastDayModal';
 import BrutalDisclaimerModal from './components/Modals/BrutalDisclaimerModal';
-import DishDescriptionModal from './components/Modals/DishDescriptionModal'; // Import new modal
+import DishDescriptionModal from './components/Modals/DishDescriptionModal';
+import ChallengeModal from './components/Modals/ChallengeModal.js';
+
+// Tabs / Views
 import Header from './components/Header/Header';
 import TabButton from './components/Tabs/TabButton';
 import CategorySection from './components/CategorySections/CategorySection';
@@ -20,8 +44,11 @@ import VisualsTab from './views/VisualsTab';
 import GoalsTab from './views/GoalsTab';
 import ScheduleTab from './views/ScheduleTab';
 
-// Import icons
-import { Home, Dumbbell, Utensils, Code, DollarSign, ListTodo, PlusCircle, Clock, Copy } from 'lucide-react';
+// Hooks
+import { use75Hard } from './hooks/use75Hard.js';
+
+// Icons
+import { Swords, Home, Dumbbell, Utensils, Code, DollarSign, ListTodo, PlusCircle, Clock, Copy } from 'lucide-react';
 
 
 const App = () => {
@@ -59,6 +86,46 @@ const App = () => {
 
   const [showDishDescriptionModal, setShowDishDescriptionModal] = useState(false); // New state for dish description modal
   const [selectedDishDescription, setSelectedDishDescription] = useState(''); // New state for dish description content
+
+
+// -------------------- 75-Hard State --------------------
+const [challengeOpen, setChallengeOpen] = useState(false);
+
+const {
+  series,
+  currentStreak,
+  completedCount,
+  consecutiveMisses,
+  todayIndex, 
+  milestones,
+  unlockedBadges,
+  markTodayDone,
+  restartChallenge,
+} = use75Hard(userId);
+
+
+
+
+const [challengeData, setChallengeData] = useState([]);
+
+useEffect(() => {
+  if (!userId) return;
+  const ref = doc(db, `artifacts/${appId}/users/${userId}/challenge`, 'progress');
+  const unsub = onSnapshot(ref, (snap) => {
+    if (snap.exists()) {
+      const raw = snap.data()?.days || [];
+      const normalized = raw.map((d) => ({
+        day: d.day,
+        completed: typeof d.completed === 'boolean' ? d.completed : !!d.done,
+        date: d.date || null
+      }));
+      setChallengeData(normalized);
+    } else {
+      setChallengeData([]); // no doc yet
+    }
+  });
+  return () => unsub();
+}, [userId]);
 
   // Ref for auto-save debounce
   const autoSaveTimerRef = useRef(null);
@@ -1287,13 +1354,21 @@ const App = () => {
             </CategorySection>
           )}
 
-          {activeTab === 'visuals' && (
-            <VisualsTab
-              monthlySummary={monthlySummary}
-              prevMonthlySummary={prevMonthlySummary}
-              selectedDate={selectedDate}
-            />
-          )}
+        {activeTab === 'visuals' && (
+  <VisualsTab
+    monthlySummary={monthlySummary}
+    prevMonthlySummary={prevMonthlySummary}
+    selectedDate={selectedDate}
+    challengeData={series}        // ✅ series passed here
+    milestones={milestones}       // optional new
+    unlockedBadges={unlockedBadges} // optional new
+  />
+)}
+
+
+
+
+      
 
           {activeTab === 'goals' && (
             <GoalsTab
@@ -1304,8 +1379,18 @@ const App = () => {
           )}
 
           {activeTab === 'schedule' && (
-            <ScheduleTab
+            // <ScheduleTab
+            //   userId={userId}
+            //   setMessage={setMessage}
+            //   setMessageType={setMessageType}
+            // />
+
+
+
+
+              <ScheduleTab
               userId={userId}
+              selectedDate={selectedDate}
               setMessage={setMessage}
               setMessageType={setMessageType}
             />
@@ -1358,7 +1443,39 @@ const App = () => {
       </div>
 
       <WaterLevel intake={dailyEntry.waterIntake} handleWaterChange={handleWaterChange} />
+
+ <ChallengeModal
+  open={challengeOpen}
+  onClose={() => setChallengeOpen(false)}
+  series={series}
+  completedCount={completedCount}
+  consecutiveMisses={consecutiveMisses}
+  currentStreak={currentStreak}
+  todayIndex={todayIndex}            
+  milestones={milestones}
+  unlockedBadges={unlockedBadges}
+  markTodayDone={markTodayDone}
+  restartChallenge={restartChallenge}
+/>
+
+
+
+
+
+
+
+<button
+  onClick={() => setChallengeOpen(true)}
+  className="fixed bottom-24 right-4 z-50 rounded-full px-4 py-3 bg-black text-white font-semibold shadow-xl hover:opacity-90 active:scale-95 flex items-center gap-2"
+  title="Open 75-Day Hard Challenge"
+>
+  <Swords size={18} />
+  75-Day
+</button>
+
+{/* <Toaster position="top-right" /> */}
     </div>
+    
   );
 };
 

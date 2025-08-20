@@ -2,7 +2,7 @@
 
 import { initializeApp } from 'firebase/app';
 import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged, signOut, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
-import { getFirestore, doc, setDoc, onSnapshot, collection, query, where, getDocs, deleteDoc } from 'firebase/firestore';
+import { getFirestore, doc, setDoc, onSnapshot, collection, query, where, getDocs,getDoc , deleteDoc } from 'firebase/firestore';
 
 // Firebase configuration:
 // Prioritize Canvas global variables, otherwise fallback to process.env
@@ -33,4 +33,4 @@ const auth = getAuth(app);
 // Initialize Google Auth Provider
 const googleProvider = new GoogleAuthProvider();
 
-export { app, db, auth, appId, initialAuthToken, signInAnonymously, signInWithCustomToken, onAuthStateChanged, signOut, doc, setDoc, onSnapshot, collection, query, where, getDocs, deleteDoc, googleProvider, signInWithPopup };
+export { app, db, auth, appId, initialAuthToken, signInAnonymously, signInWithCustomToken, onAuthStateChanged, signOut, doc, setDoc, onSnapshot, collection, query, where, getDocs, getDoc, deleteDoc, googleProvider, signInWithPopup };

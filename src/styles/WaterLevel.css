@@ -1,0 +1,32 @@
+.glass-bar {
+  background: rgba(255, 255, 255, 0.15);
+  backdrop-filter: blur(10px);
+  border-top: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.game-button {
+  transition: all 0.15s ease;
+}
+.game-button:active {
+  transform: scale(0.95);
+}
+
+/* Wave effect */
+.wave {
+  position: absolute;
+  left: 0;
+  width: 200%;
+  height: 200%;
+  background: rgba(0, 162, 255, 0.7);
+  border-radius: 40%;
+  animation: waveMove 4s linear infinite;
+}
+
+@keyframes waveMove {
+  0% {
+    transform: translateX(0) rotate(0deg);
+  }
+  100% {
+    transform: translateX(-50%) rotate(360deg);
+  }
+}

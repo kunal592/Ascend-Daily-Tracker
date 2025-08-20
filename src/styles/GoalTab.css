@@ -1,0 +1,39 @@
+/* Main container glowing border */
+.glowing-border {
+  background: linear-gradient(270deg, #facc15, #f59e0b, #fcd34d, #f59e0b, #facc15);
+  background-size: 1000% 1000%;
+  animation: glowingBorder 12s ease infinite;
+  border-radius: 1.5rem;
+}
+
+@keyframes glowingBorder {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+/* Goal cards hover glow */
+.goal-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.goal-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(90deg, rgba(250,204,21,0.6), rgba(253,224,71,0.4));
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: destination-out;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.goal-card:hover::before {
+  opacity: 1;
+  box-shadow: 0 0 15px rgba(250, 204, 21, 0.6);
+}
